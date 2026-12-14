@@ -314,3 +314,6 @@ function deleteRecipient_(ss, id, me) {
   if (String(t.rows[row - 2][t.col('Email') - 1]).trim().toLowerCase() === me) throw new Error('Δεν μπορείτε να διαγράψετε τον εαυτό σας.');
   t.sh.deleteRow(row);
 }
+
+/** Run once from the editor to grant the "connect to an external service" permission used for sign-in checks. */
+function authorizeApi() { UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo', { muteHttpExceptions: true }); }
