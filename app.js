@@ -34,7 +34,7 @@
   const ICON = {
     back: 'M15 18l-6-6 6-6', next: 'M9 18l6-6-6-6', close: 'M6 6l12 12M18 6L6 18',
     bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
-    search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5', church: 'M12 2v4M10 4h4M6 22V11l6-4 6 4v11M10 22v-5h4v5'
+    today: 'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4M10 15h4', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5', church: 'M12 2v4M10 4h4M6 22V11l6-4 6 4v11M10 22v-5h4v5'
   };
   const chev = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>';
   const D = () => state.data;
@@ -109,12 +109,19 @@
     }
   }
 
+  function showBusy(title, text) {
+    hideBusy();
+    document.body.insertAdjacentHTML('beforeend', '<div class="busy" role="alertdialog" aria-modal="true" aria-live="assertive" aria-label="' + esc(title) + '">' +
+      '<div class="busy-card"><div class="spinner big"></div><div class="title">' + esc(title) + '…</div><div class="small muted">' + esc(text || '') + '</div><div class="busy-bar"><i></i></div></div></div>');
+  }
+  function hideBusy() { const b = $('.busy'); if (b) b.remove(); }
+
   /* ---------- sign-in ---------- */
   function showLogin(msg) {
     closeSheet();
     document.body.classList.add('signed-out');
     $('.nav').hidden = true;
-    view.innerHTML = '<div class="login"><div class="logo" aria-hidden="true">Μ</div>' +
+    view.innerHTML = '<div class="login"><img class="logo" src="icons/icon-192.png" alt="" width="72" height="72">' +
       '<h1 class="serif">Μνημόσυνα</h1><p class="muted">Συνδεθείτε με τον λογαριασμό Google που έχει δηλωθεί στην οικογένεια.</p>' +
       '<div id="gbtn"></div>' + (msg ? '<p class="small warn">' + esc(msg) + '</p>' : '') + '</div>';
     loadGis().then(() => {
@@ -212,11 +219,12 @@
     return topbar('Μνημόσυνα', { right: '<a class="icon-btn" href="#/notifications" aria-label="Ειδοποιήσεις">' + icon(ICON.bell) + '</a>' }) +
       '<div class="cols"><section class="card pad" aria-label="Ημερολόγιο μήνα">' +
       '<div class="month-head"><button class="icon-btn plain" data-month="-1" aria-label="Προηγούμενος μήνας">' + icon(ICON.back) + '</button>' +
-      '<h2>' + MONTHS[m - 1] + ' ' + y + '</h2><button class="icon-btn plain" data-month="1" aria-label="Επόμενος μήνας">' + icon(ICON.next) + '</button></div>' +
+      '<button class="month-title" data-jump aria-label="Επιλογή μήνα και έτους">' + MONTHS[m - 1] + ' ' + y + ' <span aria-hidden="true">▾</span></button>' +
+      '<button class="icon-btn plain" data-month="1" aria-label="Επόμενος μήνας">' + icon(ICON.next) + '</button></div>' +
+      '<div class="month-tools">' + (state.month !== t.slice(0, 7) ? '<button class="today-btn" data-month="0">' + icon(ICON.today) + 'Πίσω στο σήμερα</button>' : '<span class="tiny muted">Σήμερα: ' + longDate(t) + '</span>') + '</div>' +
       '<div class="weekdays" aria-hidden="true"><span>Δ</span><span>Τ</span><span>Τ</span><span>Π</span><span>Π</span><span>Σ</span><span>Κ</span></div>' +
-      '<div class="days">' + cells + '</div>' +
-      '<div class="legend"><span><i class="l-has"></i>Μνημόσυνο</span><span><i class="l-block"></i>Δεν γίνεται</span><span><i class="l-today"></i>Σήμερα</span>' +
-      (state.month !== t.slice(0, 7) ? '<button class="link-btn" data-month="0" style="min-height:0;padding:0">Σήμερα</button>' : '') + '</div></section>' +
+      '<div class="days" id="days">' + cells + '</div>' +
+      '<div class="legend"><span><i class="l-has"></i>Μνημόσυνο</span><span><i class="l-block"></i>Δεν γίνεται</span><span><i class="l-today"></i>Σήμερα</span></div></section>' +
       '<section class="stack" aria-label="Επόμενα"><div class="topbar" style="margin:0;min-height:0"><h2 style="font-size:1rem">Επόμενα</h2><a href="#/list" class="small" style="font-weight:600;text-decoration:none">Όλα</a></div>' +
       (groups.length ? groups.map((g) => dayCard(g.date, g.evs)).join('') : '<p class="muted">Δεν υπάρχουν επόμενα μνημόσυνα.</p>') + '</section></div>';
   }
@@ -256,7 +264,7 @@
       '<div class="card" id="people-list">' + (people.length ? people.map((p) => {
         const c = churchById(p.churchId);
         return '<a class="row" href="#/person/' + esc(p.id) + '"><div class="avatar' + (p.active ? '' : ' off') + '" aria-hidden="true">' + esc(p.name.charAt(0)) + '</div>' +
-          '<div class="grow"><div class="title">' + esc(p.name) + (p.active ? '' : ' <span class="badge">ανενεργό</span>') + '</div><div class="ev-sub">† ' + (p.death ? dmy(p.death) : '—') + ' · ' + esc(churchLabel(c) || 'χωρίς ναό') + '</div></div>' + chev + '</a>';
+          '<div class="grow"><div class="title">' + esc(p.name) + (p.active ? '' : ' <span class="badge">ανενεργό</span>') + '</div><div class="ev-sub">' + (p.death ? dmy(p.death) : '—') + ' · ' + esc(churchLabel(c) || 'χωρίς ναό') + '</div></div>' + chev + '</a>';
       }).join('') : '<p class="muted pad">Δεν βρέθηκε κανείς.</p>') + '</div>';
   }
 
@@ -369,6 +377,21 @@
     openSheet(e.psy ? 'Ψυχοσάββατο' : e.name, html);
   }
 
+  const MONTHS_PICK = ['Ιαν', 'Φεβ', 'Μάρ', 'Απρ', 'Μάι', 'Ιούν', 'Ιούλ', 'Αύγ', 'Σεπ', 'Οκτ', 'Νοέ', 'Δεκ'];
+  function jumpSheet() {
+    const y = state.pickYear, cur = state.month, t = today().slice(0, 7);
+    const counts = {};
+    D().events.forEach((e) => { if (!e.psy && e.date.slice(0, 4) === String(y)) counts[e.date.slice(5, 7)] = (counts[e.date.slice(5, 7)] || 0) + 1; });
+    openSheet('Μετάβαση σε μήνα', '<div class="year-row"><button class="icon-btn" data-py="-1" aria-label="Προηγούμενο έτος">' + icon(ICON.back) + '</button>' +
+      '<b class="year-num">' + y + '</b><button class="icon-btn" data-py="1" aria-label="Επόμενο έτος">' + icon(ICON.next) + '</button></div>' +
+      '<div class="month-grid">' + MONTHS.map((name, i) => {
+        const mm = String(i + 1).padStart(2, '0'), key = y + '-' + mm, n = counts[mm] || 0;
+        return '<button class="mcell' + (key === cur ? ' cur' : '') + (key === t ? ' now' : '') + '" data-pm="' + key + '" aria-label="' + esc(name + ' ' + y) + '">' + MONTHS_PICK[i] +
+          '<small>' + (n ? n + ' μνημ.' : '&nbsp;') + '</small></button>';
+      }).join('') + '</div>' +
+      '<button class="btn primary block" data-pm="' + t + '">Πίσω στο σήμερα</button>');
+  }
+
   function daySheet(iso) {
     const evs = D().events.filter((e) => e.date === iso), why = D().blocked[iso];
     if (!evs.length && !why) return;
@@ -456,6 +479,9 @@
       else { const [y, m] = state.month.split('-').map(Number); state.month = isoOf(new Date(Date.UTC(y, m - 1 + +ds.month, 1))).slice(0, 7); }
       return render();
     }
+    if ('jump' in ds) { state.pickYear = +state.month.slice(0, 4); return jumpSheet(); }
+    if (ds.py) { state.pickYear += +ds.py; return jumpSheet(); }
+    if (ds.pm) { state.month = ds.pm; closeSheet(); return render(); }
     if (ds.tab) { state.listTab = ds.tab; return render(); }
     if (ds.church !== undefined && t.tagName === 'BUTTON') return churchSheet(ds.church);
     if (ds.recipient !== undefined) return recipientSheet(ds.recipient);
@@ -469,7 +495,14 @@
       if (await save('deleteRecipient', { id: f.dataset.id }, 'Διαγράφηκε')) { closeSheet(); render(); }
       return;
     }
-    if (ds.rule) { if (await save('saveSettings', { settings: { BlockingRuleSet: ds.rule } }, 'Οι ημερομηνίες υπολογίστηκαν ξανά')) render(); return; }
+    if (ds.rule) {
+      if (ds.rule === D().settings.BlockingRuleSet || state.busy) return;
+      const label = (RULES.find((r) => r.v === ds.rule) || {}).label || '';
+      t.parentNode.querySelectorAll('[role=radio]').forEach((b) => b.setAttribute('aria-checked', b === t));
+      showBusy('Υπολογισμός νέων ημερομηνιών', 'Κανόνες: ' + label + '. Παίρνει λίγα δευτερόλεπτα.');
+      await save('saveSettings', { settings: { BlockingRuleSet: ds.rule } }, 'Οι ημερομηνίες υπολογίστηκαν ξανά');
+      hideBusy(); render(); return;
+    }
     if (ds.step) {
       const v = Math.max(0, Math.min(14, D().settings.ReminderDaysBefore + +ds.step));
       if (await save('saveSettings', { settings: { ReminderDaysBefore: v } })) render();
@@ -481,6 +514,18 @@
       if (me && await save('saveRecipient', { recipient: { id: me.id, name: me.name, email: me.email, app: me.app, emails: !me.emails } })) render();
     }
   });
+
+  let touchX = null, touchY = null;
+  document.addEventListener('touchstart', (ev) => { if (ev.target.closest('#days')) { touchX = ev.touches[0].clientX; touchY = ev.touches[0].clientY; } else touchX = null; }, { passive: true });
+  document.addEventListener('touchend', (ev) => {
+    if (touchX === null) return;
+    const dx = ev.changedTouches[0].clientX - touchX, dy = ev.changedTouches[0].clientY - touchY;
+    touchX = null;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const [y, m] = state.month.split('-').map(Number);
+    state.month = isoOf(new Date(Date.UTC(y, m - 1 + (dx < 0 ? 1 : -1), 1))).slice(0, 7);
+    render();
+  }, { passive: true });
 
   document.addEventListener('change', async (ev) => {
     const t = ev.target;
